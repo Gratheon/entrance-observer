@@ -36,6 +36,8 @@ npm run website              # also updates the embed on gratheon.com (../../gra
 - **Tracks bees movements and speeds** and estimates their movement speeds. Stores tracks for potential behavioural analysis
 - **Counts incoming and outgoing bees**. Calculates net flow. Useful to estimate forager loss.
 
+- **Estimates bee poses** (optional, experimental). 13 body points per bee and head-to-head contacts between bees. Off by default, enable it in the Video settings of the web UI or with `POSE_ENABLED=true`. See [Bee poses](#bee-poses)
+
 - **Video upload**. Uploads video chunks to [gratheon web-app](https://github.com/Gratheon/web-app/) for playback (assuming wifi/lan is present)
   - Uses H.264 codec for video compression if available (usually on mac)
     - Falls back to mp4 ifcodec is not available (jetson orin nano)
@@ -68,6 +70,22 @@ The application collects a rich set of metrics to provide a comprehensive overvi
 - **`p95_speed_px_per_frame`**: The 95th percentile of bee speed. This helps to understand the top speed of the fastest bees, filtering out potential outliers.
 - **`stationary_bees_count`**: The number of bees that are considered stationary (i.e., their total movement is below a certain threshold). This can be useful for identifying guard bees or bees performing orientation flights.
 - **`bee_interactions`**: The number of times bees come into close proximity with each other. This can be used to identify a variety of behaviors, including guarding, food exchange (trophallaxis), or simple collisions.
+
+### Bee poses
+
+When enabled, a small second model finds 13 points (head, thorax, abdomen, antennae, legs, wings) on every detected bee. It is trained in [models-beepose2](https://github.com/Gratheon/models-beepose2/tree/main/edge); `src/beepose_net.py` and `weights/beepose.pt` come from there. The metrics are stored in the local `metrics_*.jsonl` only, they are not sent to the telemetry service yet:
+
+- **`head_contacts`**: Contacts of at least 0.5 s where two bees face each other with their heads together.
+- **`head_contact_seconds`**: Total duration of these contacts.
+- **`possible_feedings`**: Contacts of 3 s or longer. The model does not see the proboscis, so feeding (trophallaxis) and long antennation look the same. The thresholds are not validated against labelled feedings.
+
+Pose estimation runs in the same loop as the detector and lowers its frame rate. Measure the cost on your device before enabling it:
+
+```
+python3 pose_benchmark.py tests/videos/314.mp4 annotated.mp4
+```
+
+On a MacBook with M3 Pro and about 24 bees per 1280x720 frame the detector takes 39 ms and poses 25 ms, 15.5 FPS together. Jetson has not been measured yet.
 
 ### Raw Track History
 

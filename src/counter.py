@@ -16,9 +16,9 @@ weights_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'we
 model = YOLO(weights_path)
 track_history = defaultdict(list)
 
-def count_bees_from_frames_async(frames, total_interactions, output_video_path=None, on_complete=None, detection_line_coefficient=None, video_writer=None, writer_fps=None, frame_shape=None, entrance_position='bottom', video_frame_stride=1, counting_mode='line', detection_rectangle=None):
+def count_bees_from_frames_async(frames, total_interactions, output_video_path=None, on_complete=None, detection_line_coefficient=None, video_writer=None, writer_fps=None, frame_shape=None, entrance_position='bottom', video_frame_stride=1, counting_mode='line', detection_rectangle=None, extra_metrics=None):
     print(f"🐝 Starting bee counting for a batch of {len(frames)} frames", flush=True)
-    upload_thread = threading.Thread(target=countBeesAndReportTelemetry, args=(frames, total_interactions, output_video_path, on_complete, detection_line_coefficient, video_writer, writer_fps, frame_shape, entrance_position, video_frame_stride, counting_mode, detection_rectangle))
+    upload_thread = threading.Thread(target=countBeesAndReportTelemetry, args=(frames, total_interactions, output_video_path, on_complete, detection_line_coefficient, video_writer, writer_fps, frame_shape, entrance_position, video_frame_stride, counting_mode, detection_rectangle, extra_metrics))
     upload_thread.start()
 
 def report_telemetry_async(metrics_data):
@@ -32,7 +32,7 @@ def report_telemetry_async(metrics_data):
         telemetry_settings=telemetry_settings,
     )
 
-def countBeesAndReportTelemetry(frames, total_interactions, output_video_path=None, on_complete=None, detection_line_coefficient=None, video_writer=None, writer_fps=None, frame_shape=None, entrance_position='bottom', video_frame_stride=1, counting_mode='line', detection_rectangle=None):
+def countBeesAndReportTelemetry(frames, total_interactions, output_video_path=None, on_complete=None, detection_line_coefficient=None, video_writer=None, writer_fps=None, frame_shape=None, entrance_position='bottom', video_frame_stride=1, counting_mode='line', detection_rectangle=None, extra_metrics=None):
     start_time = time.time()
 
     try:
@@ -51,6 +51,7 @@ def countBeesAndReportTelemetry(frames, total_interactions, output_video_path=No
         "detected_bees": detectedBees,
         "bee_interactions": total_interactions
     }
+    metrics_data.update(extra_metrics or {})
     
     derived_metrics = metrics.calculate_derived_metrics(final_track_history)
     metrics_data.update(derived_metrics)

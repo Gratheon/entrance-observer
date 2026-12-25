@@ -48,6 +48,7 @@ DEFAULT_VIDEO_SETTINGS = {
     "video_chunk_length_sec": 20,
     "auto_calibrate_fps": True,
     "upload_videos_enabled": True,
+    "pose_enabled": False,
     "upload_max_fps": 0,
     "bee_confidence_threshold": 0.5,
     "bee_max_detections": 1000,
@@ -271,6 +272,10 @@ def get_video_settings(raw_settings: Optional[Dict[str, Any]] = None) -> Dict[st
         enabled_from_env = _env_bool("UPLOAD_VIDEOS_ENABLED")
         if enabled_from_env is not None:
             video["upload_videos_enabled"] = enabled_from_env
+    if "pose_enabled" not in raw_video:
+        enabled_from_env = _env_bool("POSE_ENABLED")
+        if enabled_from_env is not None:
+            video["pose_enabled"] = enabled_from_env
 
     return video
 

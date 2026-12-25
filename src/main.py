@@ -42,6 +42,7 @@ from uploader import (
 )
 import storage_manager
 from counter import count_bees_from_frames_async
+from pose import HeadContactTracker, PoseEstimator, draw_poses
 
 app = Flask(__name__)
 video_frame = None
@@ -79,6 +80,7 @@ camera_status = {
 weights_path = os.path.abspath(os.path.join(os.path.dirname(__file__),'..','weights', 'best.pt'))
 logging.getLogger('ultralytics').setLevel(logging.WARNING)
 model = YOLO(weights_path)
+pose_estimator = PoseEstimator()
 
 
 def request_shutdown():
@@ -322,6 +324,7 @@ def get_detection_runtime_settings():
     return {
         "bee_confidence_threshold": float(video_settings.get("bee_confidence_threshold", 0.5)),
         "bee_max_detections": int(video_settings.get("bee_max_detections", 1000) or 1000),
+        "pose_enabled": bool(video_settings.get("pose_enabled", False)),
     }
 
 
@@ -1842,6 +1845,10 @@ def index():
                       <input type="checkbox" id="upload_videos_enabled" {% if video_settings.upload_videos_enabled %}checked{% endif %}>
                       Upload detection videos
                     </label>
+                    <label class="settings-field toggle-label" for="pose_enabled">
+                      <input type="checkbox" id="pose_enabled" {% if video_settings.pose_enabled %}checked{% endif %}>
+                      Estimate bee poses and head-to-head contacts (experimental)
+                    </label>
                   </div>
                 </div>
 
@@ -2718,6 +2725,7 @@ def index():
                    bee_max_detections: numberValue('bee_max_detections'),
                    auto_calibrate_fps: document.getElementById('auto_calibrate_fps').checked,
                    upload_videos_enabled: document.getElementById('upload_videos_enabled').checked,
+                   pose_enabled: document.getElementById('pose_enabled').checked,
                  },
                  storage: {
                    videos_dir: document.getElementById('videos_dir').value,
@@ -2983,7 +2991,7 @@ def set_app_settings():
                 return jsonify(success=False, error=f"{key} must be from {min_value} to {max_value}"), 400
             settings["video"][key] = value
 
-        for key in ("auto_calibrate_fps", "upload_videos_enabled"):
+        for key in ("auto_calibrate_fps", "upload_videos_enabled", "pose_enabled"):
             if key in video_payload:
                 settings["video"][key] = bool(video_payload[key])
 
@@ -3157,6 +3165,9 @@ def video_writer_thread(video_queue, writer_fps, target_width, target_height):
 
 def processing_thread(ai_queue, writer_fps, target_width, target_height, detect_video_width, detect_video_height):
     global video_frame, yolo_frame
+    # Lives across chunks so that a contact spanning two chunks is counted once.
+    head_contact_tracker = HeadContactTracker()
+    pose_failed = False
     while capture_thread_running:
         if not is_day_time():
             print("🌙 Night time, skipping AI processing. Waiting for day time...")
@@ -3192,6 +3203,8 @@ def processing_thread(ai_queue, writer_fps, target_width, target_height, detect_
         total_inference_time = 0
         frames_processed = 0
         total_interactions = 0
+        total_pose_time = 0
+        pose_frames = 0
         aborted_for_night = False
         start_time = time.time()
         while (time.time() - start_time) < video_chunk_length:
@@ -3258,6 +3271,21 @@ def processing_thread(ai_queue, writer_fps, target_width, target_height, detect_
                         track.pop(0)
                     draw_tracking_trail(annotated_frame, track, track_id)
 
+            if detection_runtime_settings["pose_enabled"] and not pose_failed:
+                try:
+                    start_pose_time = time.monotonic()
+                    track_ids = boxes.id.int().cpu().tolist() if boxes.is_track else []
+                    poses = pose_estimator.estimate(frame, boxes.xyxy.cpu().numpy() if track_ids else [])
+                    pairs = head_contact_tracker.update(capture_time, track_ids, poses)
+                    total_pose_time += time.monotonic() - start_pose_time
+                    pose_frames += 1
+                    touching = {track_id for pair in pairs for track_id in pair}
+                    draw_poses(annotated_frame, poses, {i for i, track_id in enumerate(track_ids) if track_id in touching})
+                except Exception as error:
+                    # Pose is an extra; counting must keep working without it.
+                    pose_failed = True
+                    print(f"❌ Pose estimation failed and is off until restart: {error}")
+
             with frame_lock:
                 video_frame = frame.copy()
                 yolo_frame = annotated_frame.copy()
@@ -3274,6 +3302,11 @@ def processing_thread(ai_queue, writer_fps, target_width, target_height, detect_
         actual_duration = time.time() - start_time
         avg_inference_time = total_inference_time / frames_processed if frames_processed > 0 else 0
         print(f"🧠 Avg inference time (last chunk): {avg_inference_time:.4f}s")
+
+        pose_metrics = None
+        if pose_frames:
+            pose_metrics = head_contact_tracker.collect()
+            print(f"🦴 Avg pose time (last chunk): {total_pose_time / pose_frames:.4f}s, {pose_metrics}")
 
         start_time_utc = datetime.datetime.utcnow()
 
@@ -3312,6 +3345,7 @@ def processing_thread(ai_queue, writer_fps, target_width, target_height, detect_
             video_frame_stride=video_frame_stride,
             counting_mode=counting_mode,
             detection_rectangle=detection_rectangle,
+            extra_metrics=pose_metrics,
         )
         delete_old_mp4_files()
 

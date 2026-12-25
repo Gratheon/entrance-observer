@@ -11,12 +11,12 @@ ignore = ["B008", "B905"]
 [tool.deptry]
 requirements_files = ["requirements.jetson.txt"]
 extend_exclude = ["training-notebook", "research-paper", "tests_integration"]
-known_first_party = ["app_settings", "cameras", "counter", "live_control", "metrics", "storage_manager", "streamer", "telemetry", "uploader", "video_utils"]
+known_first_party = ["app_settings", "cameras", "counter", "beepose_net", "live_control", "metrics", "pose", "storage_manager", "streamer", "telemetry", "uploader", "video_utils"]
 package_module_name_map = { opencv-python = "cv2", opencv-python-headless = "cv2", pillow = "PIL", pyyaml = "yaml", gratheon-log-lib = "gratheon_log_lib", pyserial = "serial", python-dotenv = "dotenv", tensorflow-datasets = "tensorflow_datasets", tensorflow-io = "tensorflow_io", requests-toolbelt = "requests_toolbelt" }
 
 [tool.deptry.per_rule_ignores]
 # Imported directly but only installed transitively through ultralytics.
-DEP001 = ["numpy", "scipy", "torch", "requests"]
+DEP001 = ["numpy", "scipy", "torch", "torchvision", "requests"]
 # lapx and shapely are loaded by the ultralytics tracker at runtime.
 # TODO: requests-toolbelt is not imported anywhere, candidate for removal.
 DEP002 = ["lapx", "shapely", "requests-toolbelt"]

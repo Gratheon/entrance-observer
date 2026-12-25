@@ -43,10 +43,11 @@ def test_detection_runtime_settings_are_read_from_current_settings(monkeypatch):
     first = main.get_detection_runtime_settings()
     current_settings['bee_confidence_threshold'] = 0.8
     current_settings['bee_max_detections'] = 2500
+    current_settings['pose_enabled'] = True
     second = main.get_detection_runtime_settings()
 
-    assert first == {'bee_confidence_threshold': 0.2, 'bee_max_detections': 1000}
-    assert second == {'bee_confidence_threshold': 0.8, 'bee_max_detections': 2500}
+    assert first == {'bee_confidence_threshold': 0.2, 'bee_max_detections': 1000, 'pose_enabled': False}
+    assert second == {'bee_confidence_threshold': 0.8, 'bee_max_detections': 2500, 'pose_enabled': True}
 
 
 def test_camera_status_api_returns_current_status():
