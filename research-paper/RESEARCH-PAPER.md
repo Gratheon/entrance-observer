@@ -376,8 +376,8 @@ Video metadata:
 
 Running pose prediction with batch size 8
 100%|█████████████████████████████████████████████████| 451/451 [02:06<00:00,  3.56it/s]
-Processing...  /Users/artjom/git/models-beepose2/test.mp4
-Loading From /Users/artjom/git/models-beepose2/testDLC_Resnet50_GratheonBeePoseSep13shuffle1_snapshot_best-170.h5
+Processing...  test.mp4
+Loading From testDLC_Resnet50_GratheonBeePoseSep13shuffle1_snapshot_best-170.h5
 100%|████████████████████████████████████████████████| 
  ```
 
